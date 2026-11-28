@@ -1,7 +1,9 @@
 
 # Section 63+
 
-AI-based detection of AI-generated/tampered video and document evidence, with automated forensic certification aligned to Section 63 of India's Bharatiya Sakshya Adhiniyam (BSA), 2023.
+AI-assisted analysis of potentially AI-generated or tampered video evidence,
+with chain-of-custody logging and draft certificate generation aligned to
+Section 63 of India's Bharatiya Sakshya Adhiniyam (BSA), 2023.
 
 ## What this is
 
@@ -12,7 +14,7 @@ A forensic pre-certification tool for cyber-cell investigators. Before electroni
 3. **Logs** every step of its own analysis into a tamper-evident, hash-chained record.
 4. **Drafts** the Section 63(4) certificate automatically, with an added "AI-Generation Risk Annexure" that the current certificate format doesn't include.
 
-Full project synopsis (introduction, literature survey, methodology, objectives, references) is in [`/docs`](./docs).
+The project synopsis, methodology, and references are in [`docs/`](./docs).
 
 ## Team
 
@@ -28,15 +30,15 @@ Full project synopsis (introduction, literature survey, methodology, objectives,
 ```
 section63-plus/
 ├── detection-model/      # Video/image deepfake detection (Prajwal)
-│   ├── data_prep/          # Frame extraction + face cropping scripts
-│   ├── training/            # Model fine-tuning scripts
-│   └── inference/           # Run trained model on new evidence
-├── document-forensics/   # ELA + metadata tamper detection (Monish)
-├── forensics-log/        # Hash-chained chain-of-custody module (Sanskrut)
-├── certificate-gen/      # Section 63(4) certificate auto-drafting (Sanskrut)
-├── backend/               # FastAPI server tying everything together (Bhushan)
-├── frontend/              # Upload + results dashboard (Bhushan)
-├── docs/                  # Synopsis, diagrams, reports
+│   ├── data_prep/        # FaceForensics++ frame and face-crop preparation
+│   ├── training/         # Model training scripts
+│   ├── inference/        # Standalone inference scripts
+│   └── video-detector/   # CLIP feature extraction and detector head
+├── forensics-log/        # Hash-chained chain-of-custody module
+├── certificate-gen/      # Section 63(4) certificate draft generator
+├── backend/              # FastAPI service and local SQLite storage
+├── frontend/frontend/    # React + Vite upload and results dashboard
+├── docs/                 # Synopsis, diagrams, and reports
 └── README.md
 ```
 
@@ -47,13 +49,55 @@ section63-plus/
 - **Backend:** FastAPI
 - **Database/logging:** SQLite + hashlib (SHA-256)
 - **Certificate generation:** ReportLab (`certificate-gen`)
-- **Frontend:** React (or plain HTML/CSS/JS)
+- **Frontend:** React, Vite, and Recharts
 
 ## Setup
 
-Dependencies are module-specific. The detection data-preparation pipeline has a
-`requirements.txt`; the certificate generator uses ReportLab, and the custody
-log uses only the Python standard library.
+Dependencies are module-specific. Install only the dependencies for the
+component you are running. Generated databases, uploads, datasets, feature
+files, extra model checkpoints, virtual environments, and `node_modules` are
+intentionally excluded by [`.gitignore`](./.gitignore). The canonical
+`detection-model/video-detector/head.pt` checkpoint is the exception.
+
+### Backend and dashboard
+
+The backend requires Python and the frontend requires Node.js and npm. Start
+the backend in one terminal:
+
+```powershell
+python -m venv backend\.venv
+backend\.venv\Scripts\python -m pip install -r backend\requirements.txt
+backend\.venv\Scripts\python backend\run.py
+```
+
+Start the dashboard in another terminal:
+
+```powershell
+cd frontend\frontend
+npm install
+npm run dev
+```
+
+The API is available at `http://localhost:8000`, its OpenAPI documentation is
+at `http://localhost:8000/docs`, and the dashboard is normally at
+`http://localhost:5173`.
+
+For a static frontend deployment, use `frontend\frontend` as the hosting
+root, `npm run build` as the build command, and `dist` as the output
+directory. Set the build environment variable `VITE_API_URL` to the deployed
+backend URL. Configure the backend's `SECTION63_CORS_ORIGINS` with the
+frontend's public origin. Review the
+[`frontend/frontend/README.md`](./frontend/frontend/README.md) deployment
+notes before using a public demo.
+
+The backend expects a detector checkpoint at
+`detection-model\video-detector\head.pt`. This is the canonical detector
+checkpoint and is included in the repository. Other model checkpoints remain
+ignored; set `SECTION63_CHECKPOINT` to use a different local checkpoint.
+
+Useful backend settings are `SECTION63_DATA_DIR`,
+`SECTION63_CHECKPOINT`, `SECTION63_MAX_UPLOAD_BYTES`, and
+`SECTION63_CORS_ORIGINS`. See [`backend/README.md`](./backend/README.md).
 
 ### Certificate generator
 
@@ -86,7 +130,7 @@ directory. Run the demonstration only with a fresh, disposable database; a
 repeat run against the same database reports a failed chain before the
 tampering step. Do not run it against a real custody log.
 
-To get started with the detection model pipeline:
+### Detection model data preparation
 
 ```bash
 cd detection-model/data_prep
@@ -96,13 +140,15 @@ python -m venv venv
 python -m pip install -r requirements.txt
 ```
 
-See `detection-model/data_prep/README.md` for dataset preparation instructions.
+See [`detection-model/data_prep/README.md`](./detection-model/data_prep/README.md)
+for dataset preparation instructions. Do not commit raw videos, processed
+datasets, extracted features, or model checkpoints.
 
 ## Status
 
-Project in progress — final-year BCA project, 5-month timeline. The certificate
-generator and custody logger are standalone prototypes; integration with the
-detection pipeline, backend, and dashboard is still in progress.
+Project in progress — final-year BCA project. The certificate generator and
+custody logger can run independently, while the backend integrates video
+upload, asynchronous analysis, custody events, and certificate download.
 
 ## Legal grounding
 

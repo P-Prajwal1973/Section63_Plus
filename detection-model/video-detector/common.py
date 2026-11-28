@@ -29,28 +29,21 @@ def get_device():
 
 def load_backbone(device):
     """Load the frozen CLIP vision encoder (downloads ~600 MB on first run)."""
-    from transformers import CLIPImageProcessor, CLIPVisionModelWithProjection
+    try:
+        from transformers import CLIPImageProcessor, CLIPVisionModelWithProjection
+    except Exception as exc:
+        raise RuntimeError(
+            "The CLIP detector dependencies could not be imported. "
+            "Install the backend requirements in the same Python environment "
+            "used to start the API, then restart the backend."
+        ) from exc
+
     model = CLIPVisionModelWithProjection.from_pretrained(MODEL_NAME).to(device).eval()
     processor = CLIPImageProcessor.from_pretrained(MODEL_NAME)
     return model, processor
 
 
-def sample_frames(video_path, n_frames):
-    """Return up to n_frames evenly spaced RGB frames (numpy HxWx3 uint8)."""
-    cap = cv2.VideoCapture(str(video_path))
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    frames = []
-    if total <= 0:
-        cap.release()
-        return frames
-    idxs = np.linspace(0, total - 1, num=min(n_frames, total)).astype(int)
-    for idx in idxs:
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(idx))
-        ok, frame = cap.read()
-        if ok:
-            frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-    cap.release()
-    return frames
+from preprocess import sample_frames  # noqa: E402  (fixed-time-window, normalised frames)
 
 
 @torch.no_grad()

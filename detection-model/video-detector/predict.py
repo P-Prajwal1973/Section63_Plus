@@ -8,7 +8,7 @@ CLI:
 
 From other code (e.g. the FastAPI backend):
     from predict import VideoDetector
-    detector = VideoDetector("head.pt")      # load once at server start
+    detector = VideoDetector("head.pt")  # load once at server start
     result = detector.predict("suspect.mp4")  # dict with probability + risk band
 """
 import argparse
