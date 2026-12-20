@@ -31,13 +31,18 @@ export async function getJob(jobId) {
     return {
       status: "done",
       riskScore: 0.82,
-      frameScores: [0.2, 0.3, 0.7, 0.9, 0.85, 0.8, 0.88, 0.9],
+      windowScores: [
+        { startSeconds: 0, endSeconds: 2, score: 0.2 },
+        { startSeconds: 5, endSeconds: 7, score: 0.3 },
+        { startSeconds: 10, endSeconds: 12, score: 0.7 },
+        { startSeconds: 15, endSeconds: 17, score: 0.9 },
+      ],
       model: "CLIP ViT + linear head (demo)",
     };
   }
   const res = await fetch(`${BASE_URL}/jobs/${jobId}`);
   if (!res.ok) throw new Error(`Could not fetch job (${res.status})`);
-  return res.json(); // expected: { status, riskScore, frameScores, model }
+  return res.json(); // expected: { status, riskScore, windowScores, model }
 }
 
 // ---- 3. Chain-of-custody log ----------------------------------------------

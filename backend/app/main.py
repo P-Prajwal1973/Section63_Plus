@@ -105,10 +105,21 @@ def certificate(evidence_id: str):
     if evidence["status"] != "done":
         raise HTTPException(409, "Certificate is available after analysis completes.")
     import json
-    result = json.loads(evidence["result_json"])
-    custody = store.custody_log(evidence_id)
+    certificate_file = store.get_certificate(evidence_id)
+    if certificate_file is None:
+        result = json.loads(evidence["result_json"])
+        custody = store.custody_log(evidence_id)
+        certificate_pdf = build_certificate(evidence, result, custody)
+        certificate_pdf, certificate_hash = store.save_certificate(
+            evidence_id, certificate_pdf
+        )
+    else:
+        certificate_pdf, certificate_hash = certificate_file
     return Response(
-        build_certificate(evidence, result, custody),
+        certificate_pdf,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{evidence_id}.pdf"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{evidence_id}.pdf"',
+            "X-Certificate-SHA256": certificate_hash,
+        },
     )

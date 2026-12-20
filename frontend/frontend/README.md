@@ -1,14 +1,13 @@
 # Section 63+ dashboard
 
-This React and Vite application provides the upload and analysis-results
-dashboard for the Section 63+ backend.
+The React and Vite frontend uploads a video to the Section 63+ API and displays
+the overall risk score, sampled-window scores, custody log, and draft
+certificate link. It is a static web app; the API must be deployed separately.
 
-## Requirements
+## Requirements and local development
 
-- Node.js 18 or newer
+- Node.js 20.19+ or 22.12+
 - The backend running at `http://localhost:8000`
-
-## Development
 
 From this directory:
 
@@ -19,25 +18,32 @@ npm run dev
 
 Open the URL printed by Vite, normally `http://localhost:5173`.
 
-## Other commands
+Useful checks:
 
 ```powershell
 npm run lint
 npm run build
-npm run preview
 ```
 
-The backend URL is read from `VITE_API_URL`; it defaults to
-`http://localhost:8000` for local development. For a production build, set
-`VITE_API_URL` to the deployed API's base URL in the hosting provider's build
-environment. For Cloudflare Pages, use `frontend/frontend` as the root
-directory, `npm run build` as the build command, and `dist` as the output
-directory.
+## Deploy to Vercel
 
-The backend must allow the deployed frontend origin in
-`SECTION63_CORS_ORIGINS`. The backend stores uploads and its SQLite database
-on local disk, so ephemeral hosting can lose them when an instance restarts.
-Do not use a demo deployment to store real evidence.
+Import the repository into Vercel and configure the project:
 
-Keep `node_modules/` and Vite build output out of Git; they are covered by the
-repository ignore rules.
+- Root directory: `frontend/frontend`
+- Framework preset: Vite
+- Build command: `npm run build`
+- Output directory: `dist`
+- Environment variable: `VITE_API_URL` set to the deployed backend base URL
+
+Redeploy after setting or changing `VITE_API_URL`, because Vite reads it at
+build time. The backend must set `SECTION63_CORS_ORIGINS` to the exact Vercel
+site origin, including `https://`.
+
+## Backend and evidence storage
+
+The backend runs separately from this static frontend. Its SQLite database and
+uploaded videos are stored on local disk, so the backend host must provide
+persistent storage. See [`../../backend/README.md`](../../backend/README.md)
+for API and deployment instructions.
+
+Do not use an unauthenticated public demo to store real or sensitive evidence.

@@ -2,11 +2,14 @@ import { certificateUrl } from "../api";
 
 export default function CertificateButton({ evidenceId }) {
   return (
-    <section className="card">
-      <h2>5. Certificate</h2>
-      <p className="muted">
-        Download the draft Section 63(4) certificate with the AI-Generation Risk Annexure.
-      </p>
+    <section className="card certificate-card">
+      <div>
+        <h2>Section 63(4) certificate draft</h2>
+        <p className="muted">
+          Download the certificate draft with its AI-generation risk annexure.
+          Its SHA-256 hash is recorded in the custody log.
+        </p>
+      </div>
       <a className="button" href={certificateUrl(evidenceId)} target="_blank" rel="noreferrer">
         Download draft certificate (PDF)
       </a>

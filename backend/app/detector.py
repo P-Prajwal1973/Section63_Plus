@@ -25,9 +25,20 @@ class Detector:
             self._instance = VideoDetector(str(self.checkpoint))
         prediction = self._instance.predict(str(video_path))
         score = float(prediction["fake_probability"])
+        windows = prediction.get("window_scores", [])
+        window_scores = [
+            {
+                "startSeconds": float(window["start_s"]),
+                "endSeconds": float(window["end_s"]),
+                "score": float(window["probability"]),
+            }
+            for window in windows
+        ]
+        if not window_scores:
+            window_scores = [{"startSeconds": 0.0, "endSeconds": 0.0, "score": score}]
         return {
             "riskScore": score,
-            "frameScores": [score],
+            "windowScores": window_scores,
             "model": f"{prediction['backbone']} + trained classifier head",
             "riskBand": prediction["risk_band"],
             "framesAnalysed": prediction["frames_analysed"],

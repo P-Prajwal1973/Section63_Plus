@@ -1,7 +1,7 @@
 export default function CustodyLog({ log }) {
   return (
     <section className="card">
-      <h2>4. Chain of custody</h2>
+      <h2>Chain of custody</h2>
       <p className={log.chainValid ? "badge ok" : "badge bad"}>
         {log.chainValid ? "✓ Chain verified" : "✗ Chain broken: log may have been tampered with"}
       </p>

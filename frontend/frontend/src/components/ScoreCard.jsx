@@ -9,14 +9,14 @@ function getBand(score) {
 export default function ScoreCard({ score, model }) {
   const band = getBand(score);
   return (
-    <section className="card">
-      <h2>2. Result</h2>
+    <section className="card score-card">
+      <h2>AI-generation risk</h2>
       <div className={`score ${band.cls}`}>
         <span className="score-number">{(score * 100).toFixed(0)}%</span>
-        <span className="score-label">{band.label} of AI generation</span>
+        <span className="score-label">{band.label}</span>
       </div>
       {model && <p className="muted">Model: {model}</p>}
-      <p className="muted">
+      <p className="muted score-card-note">
         This score is an indicator, not proof. Accuracy drops on generators the model has not seen.
       </p>
     </section>

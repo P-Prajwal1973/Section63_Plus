@@ -1,7 +1,8 @@
 # Dataset Preparation — FaceForensics++ (C23)
 
-This pipeline turns raw FaceForensics++ videos into cropped face images ready
-for model fine-tuning.
+This standalone research utility turns raw FaceForensics++ videos into cropped
+face images for the image-classifier experiments. It is not part of the
+integrated video-upload API.
 
 ## 1. Install dependencies
 
@@ -14,7 +15,7 @@ python -m venv .venv
 ```
 
 On macOS/Linux, use the equivalent `python3 -m venv .venv`,
-`.venv/bin/python`, and `.venv/bin/pip` commands.
+`.venv/bin/python` commands.
 
 If you have an NVIDIA GPU, install the CUDA-enabled build of PyTorch from
 https://pytorch.org/get-started/locally/ for your system. The script uses the
@@ -78,3 +79,5 @@ FaceSwap, and NeuralTextures.
 - `--face_size` defaults to 224 pixels.
 - `processed_dataset/` and raw videos are generated or external data and are
   ignored by Git. Do not commit them.
+- Use this directory's `requirements.txt` only for dataset preparation. The
+  video API uses `backend/requirements.txt`.

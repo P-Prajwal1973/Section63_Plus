@@ -15,6 +15,8 @@ So EVERY video now gets the same treatment:
 This removes the EASY shortcuts. It cannot prove that nothing else differs
 (content and source still do) - see diagnose_shortcuts.py --pixel_stats.
 """
+import math
+
 import cv2
 import numpy as np
 
@@ -66,3 +68,55 @@ def sample_frames(video_path, n_frames, step_s=STEP_S):
             frames.append(cv2.cvtColor(normalize_frame(frame), cv2.COLOR_BGR2RGB))
     cap.release()
     return frames
+
+
+# ---------------------------------------------------------------------------
+# Longer videos: score several windows instead of one.
+# The classifier was trained on ONE window (n_frames frames, STEP_S apart), so
+# every window keeps exactly that shape. More video -> more windows, never a
+# longer window (a longer window would change the pooled features).
+# ---------------------------------------------------------------------------
+SECONDS_PER_WINDOW = 5.0   # about one window for every 5 s of video
+MAX_WINDOWS = 24           # cap, so very long videos stay fast (24 windows = 144 frames)
+
+
+def plan_windows(duration, n_frames, step_s=STEP_S,
+                 seconds_per_window=SECONDS_PER_WINDOW, max_windows=MAX_WINDOWS):
+    """Frame times for several windows spread evenly across the video.
+    Short videos get ONE window, identical to sample_frames()."""
+    k = max(1, min(max_windows, math.ceil(duration / seconds_per_window)))
+    if k == 1:
+        return [frame_times(duration, n_frames, step_s)]
+    n = min(n_frames, int(duration / step_s) + 1)
+    span = (n - 1) * step_s
+    windows = []
+    for i in range(k):
+        centre = duration * (i + 0.5) / k
+        start = min(max(0.0, centre - span / 2), max(0.0, duration - span))
+        windows.append([start + j * step_s for j in range(n)])
+    return windows
+
+
+def sample_windows(video_path, n_frames, step_s=STEP_S,
+                   seconds_per_window=SECONDS_PER_WINDOW, max_windows=MAX_WINDOWS):
+    """List of (start_seconds, frames) per window. Windows with fewer than 2
+    readable frames are dropped."""
+    cap = cv2.VideoCapture(str(video_path))
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    out = []
+    if total <= 0 or fps <= 0:
+        cap.release()
+        return out
+    for times in plan_windows(total / fps, n_frames, step_s, seconds_per_window, max_windows):
+        frames = []
+        for t in times:
+            idx = min(int(round(t * fps)), total - 1)
+            cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+            ok, frame = cap.read()
+            if ok:
+                frames.append(cv2.cvtColor(normalize_frame(frame), cv2.COLOR_BGR2RGB))
+        if len(frames) >= 2:
+            out.append((times[0], frames))
+    cap.release()
+    return out

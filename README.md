@@ -1,18 +1,23 @@
 
 # Section 63+
 
-AI-assisted analysis of potentially AI-generated or tampered video evidence,
-with chain-of-custody logging and draft certificate generation aligned to
-Section 63 of India's Bharatiya Sakshya Adhiniyam (BSA), 2023.
+Section 63+ is a prototype for reviewing video evidence. It estimates
+AI-generation risk, records analysis events in a hash-chained custody log, and
+generates a draft certificate for human review.
 
 ## What this is
 
-A forensic pre-certification tool for cyber-cell investigators. Before electronic evidence (video, image, or document) goes into a Section 63(4) certificate for court, this tool:
+The integrated application accepts video files and scores sampled video
+windows with a CLIP-based detector. It shows the overall risk score and
+per-window scores, records the source video's SHA-256 hash and custody events,
+and creates a draft Section 63(4) certificate. On the first certificate
+download, it stores the PDF and records its SHA-256 hash in the custody chain.
 
-1. **Detects** whether video/image evidence is AI-generated or manipulated (deepfake detection), with a secondary tamper-check for documents/static images (Error Level Analysis).
-2. **Explains** its verdict visually (Grad-CAM heatmaps) rather than returning a black-box score.
-3. **Logs** every step of its own analysis into a tamper-evident, hash-chained record.
-4. **Drafts** the Section 63(4) certificate automatically, with an added "AI-Generation Risk Annexure" that the current certificate format doesn't include.
+The score is an experimental indicator, not proof of AI generation or legal
+authenticity. The integrated API does not currently analyze images or
+documents, produce Grad-CAM explanations, or run Error Level Analysis. The
+image classifier and dataset-preparation scripts in `detection-model/` are
+separate research tools.
 
 The project synopsis, methodology, and references are in [`docs/`](./docs).
 
@@ -29,14 +34,14 @@ The project synopsis, methodology, and references are in [`docs/`](./docs).
 
 ```
 section63-plus/
-├── detection-model/      # Video/image deepfake detection (Prajwal)
+├── detection-model/      # Video detector, image-model experiments, and training
 │   ├── data_prep/        # FaceForensics++ frame and face-crop preparation
 │   ├── training/         # Model training scripts
 │   ├── inference/        # Standalone inference scripts
 │   └── video-detector/   # CLIP feature extraction and detector head
 ├── forensics-log/        # Hash-chained chain-of-custody module
 ├── certificate-gen/      # Section 63(4) certificate draft generator
-├── backend/              # FastAPI service and local SQLite storage
+├── backend/              # FastAPI service, SQLite storage, and tests
 ├── frontend/frontend/    # React + Vite upload and results dashboard
 ├── docs/                 # Synopsis, diagrams, and reports
 └── README.md
@@ -44,7 +49,7 @@ section63-plus/
 
 ## Tech stack
 
-- **AI/ML:** PyTorch, OpenCV, facenet-pytorch (MTCNN), pytorch-grad-cam
+- **AI/ML:** PyTorch, OpenCV, and a CLIP vision backbone
 - **Datasets:** FaceForensics++ (C23), Celeb-DF v2
 - **Backend:** FastAPI
 - **Database/logging:** SQLite + hashlib (SHA-256)
@@ -61,8 +66,8 @@ intentionally excluded by [`.gitignore`](./.gitignore). The canonical
 
 ### Backend and dashboard
 
-The backend requires Python and the frontend requires Node.js and npm. Start
-the backend in one terminal:
+The backend requires Python and the frontend requires Node.js 20.19+ or
+22.12+. Start the backend in one terminal:
 
 ```powershell
 python -m venv backend\.venv
@@ -82,15 +87,33 @@ The API is available at `http://localhost:8000`, its OpenAPI documentation is
 at `http://localhost:8000/docs`, and the dashboard is normally at
 `http://localhost:5173`.
 
-For a static frontend deployment, use `frontend\frontend` as the hosting
-root, `npm run build` as the build command, and `dist` as the output
-directory. Set the build environment variable `VITE_API_URL` to the deployed
-backend URL. Configure the backend's `SECTION63_CORS_ORIGINS` with the
-frontend's public origin. Review the
-[`frontend/frontend/README.md`](./frontend/frontend/README.md) deployment
-notes before using a public demo.
+### Web deployment
 
-The backend expects a detector checkpoint at
+The frontend is a static Vite application and can be deployed to Vercel:
+
+- Root directory: `frontend/frontend`
+- Build command: `npm run build`
+- Output directory: `dist`
+- Build environment variable: `VITE_API_URL` set to the public backend URL
+
+Deploy the backend separately as a long-running Python web service. For
+example, on Render, use the repository root so the detector checkpoint remains
+available:
+
+```sh
+pip install -r backend/requirements.txt
+cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+Attach persistent storage and set `SECTION63_DATA_DIR` to its mount path.
+Set `SECTION63_CORS_ORIGINS` to the exact public frontend origin. The service
+uses local SQLite and an in-process analysis worker, so keep it to one instance
+unless storage and job processing are redesigned for shared, durable services.
+See the deployment details in
+[`backend/README.md`](./backend/README.md) and
+[`frontend/frontend/README.md`](./frontend/frontend/README.md).
+
+The backend expects the video detector checkpoint at
 `detection-model\video-detector\head.pt`. This is the canonical detector
 checkpoint and is included in the repository. Other model checkpoints remain
 ignored; set `SECTION63_CHECKPOINT` to use a different local checkpoint.
@@ -146,10 +169,13 @@ datasets, extracted features, or model checkpoints.
 
 ## Status
 
-Project in progress — final-year BCA project. The certificate generator and
-custody logger can run independently, while the backend integrates video
-upload, asynchronous analysis, custody events, and certificate download.
+Project in progress — final-year BCA project. Detector thresholds and model
+performance need further evaluation. Review all outputs before relying on
+them; do not use a public demo to process sensitive evidence.
 
 ## Legal grounding
 
-This project is built around a documented gap in India's electronic evidence law: Section 63 of the BSA, 2023 authenticates that evidence hasn't been altered *since capture*, but does not test whether content was AI-generated *at* capture. See `/docs` for full literature survey and references.
+The project explores AI-generation risk as an additional investigative signal
+alongside electronic-evidence review. It does not interpret or replace the
+requirements of the BSA, 2023. See [`docs/`](./docs) for the synopsis,
+methodology, and references.
