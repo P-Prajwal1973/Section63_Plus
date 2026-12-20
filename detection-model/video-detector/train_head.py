@@ -29,16 +29,17 @@ import common
 
 
 def load_features(feat_dir):
-    X, y, lengths = [], [], []
+    X, y, lengths, names = [], [], [], []
     for label, cls in (("real", 0), ("fake", 1)):
         for f in sorted((Path(feat_dir) / label).glob("*.npy")):
             emb = np.load(f)
             X.append(common.pool_features(emb))
             y.append(cls)
             lengths.append(len(emb))
+            names.append(f.name)
     if not X:
         raise SystemExit(f"No .npy features found in {feat_dir}/real and /fake")
-    return np.stack(X), np.array(y), int(np.median(lengths))
+    return np.stack(X), np.array(y), int(np.median(lengths)), names
 
 
 def report(title, y_true, probs, thr=0.5):
@@ -56,6 +57,21 @@ def report(title, y_true, probs, thr=0.5):
     print(f"accuracy={acc:.3f}  precision={p:.3f}  recall={r:.3f}  F1={f1:.3f}  AUC={auc:.3f}")
     print(f"false-positive rate (real flagged as fake)={fpr:.3f}")
     print(f"confusion matrix  [[TN={tn} FP={fp}] [FN={fn} TP={tp}]]")
+
+
+def per_generator(title, names, y_true, probs, thr=0.5):
+    """Detection rate per generator. Fake files are named <generator>__<clip>.npy."""
+    pred = probs >= thr
+    groups = {}
+    for n, yt, pr in zip(names, y_true, pred):
+        if yt == 1 and "__" in n:
+            groups.setdefault(n.split("__")[0], []).append(bool(pr))
+    if not groups:
+        return
+    print(f"\n--- {title}: fakes caught per generator (caught / total) ---")
+    for gen in sorted(groups):
+        hits = groups[gen]
+        print(f"{gen:<15} {sum(hits):>4}/{len(hits):<4} = {sum(hits) / len(hits):.3f}")
 
 
 def predict_probs(model, X):
@@ -79,12 +95,14 @@ def main():
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
-    X, y, n_frames = load_features(args.features)
+    X, y, n_frames, names = load_features(args.features)
     print(f"Loaded {len(y)} videos ({int((y == 0).sum())} real, {int((y == 1).sum())} fake), "
           f"feature size {X.shape[1]}")
 
-    Xtr, Xva, ytr, yva = train_test_split(
-        X, y, test_size=args.val_split, stratify=y, random_state=args.seed)
+    idx_tr, idx_va = train_test_split(
+        np.arange(len(y)), test_size=args.val_split, stratify=y, random_state=args.seed)
+    Xtr, Xva, ytr, yva = X[idx_tr], X[idx_va], y[idx_tr], y[idx_va]
+    names_va = [names[i] for i in idx_va]
 
     model = common.Head(X.shape[1], args.hidden)
     pos_weight = torch.tensor([(ytr == 0).sum() / max(1, (ytr == 1).sum())], dtype=torch.float32)
@@ -118,11 +136,15 @@ def main():
                 break
 
     model.load_state_dict(best_state)
-    report("Validation (same generators as training)", yva, predict_probs(model, Xva))
+    probs_va = predict_probs(model, Xva)
+    report("Validation (same generators as training)", yva, probs_va)
+    per_generator("Validation", names_va, yva, probs_va)
 
     if args.test_features:
-        Xte, yte, _ = load_features(args.test_features)
-        report("UNSEEN test set (cross-generator / cross-dataset)", yte, predict_probs(model, Xte))
+        Xte, yte, _, names_te = load_features(args.test_features)
+        probs_te = predict_probs(model, Xte)
+        report("UNSEEN test set (cross-generator / cross-dataset)", yte, probs_te)
+        per_generator("UNSEEN test", names_te, yte, probs_te)
 
     torch.save({"state_dict": model.state_dict(), "in_dim": X.shape[1], "hidden": args.hidden,
                 "model_name": common.MODEL_NAME, "n_frames": n_frames}, args.out)

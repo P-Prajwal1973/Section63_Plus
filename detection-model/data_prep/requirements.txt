@@ -1,5 +1,5 @@
-facenet-pytorch
-opencv-python
-torch
-torchvision
-tqdm
+facenet-pytorch>=2.5.3,<3
+opencv-python>=4.9,<5
+torch>=2.2,<3
+torchvision>=0.17,<1
+tqdm>=4.66,<5

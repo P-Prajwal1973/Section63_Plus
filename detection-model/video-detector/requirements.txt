@@ -1,7 +1,7 @@
-torch
-transformers
-opencv-python
-numpy
-scikit-learn
-tqdm
-pillow
+numpy>=1.26,<3
+opencv-python>=4.9,<5
+Pillow>=10,<14
+scikit-learn>=1.3,<2
+torch>=2.2,<3
+tqdm>=4.66,<5
+transformers>=4.40,<4.58

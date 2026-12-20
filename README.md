@@ -1,18 +1,25 @@
 
 # Section 63+
 
-AI-based detection of AI-generated/tampered video and document evidence, with automated forensic certification aligned to Section 63 of India's Bharatiya Sakshya Adhiniyam (BSA), 2023.
+Section 63+ is a prototype for reviewing video evidence. It estimates
+AI-generation risk, records analysis events in a hash-chained custody log, and
+generates a draft certificate for human review.
 
 ## What this is
 
-A forensic pre-certification tool for cyber-cell investigators. Before electronic evidence (video, image, or document) goes into a Section 63(4) certificate for court, this tool:
+The integrated application accepts video files and scores sampled video
+windows with a CLIP-based detector. It shows the overall risk score and
+per-window scores, records the source video's SHA-256 hash and custody events,
+and creates a draft Section 63(4) certificate. On the first certificate
+download, it stores the PDF and records its SHA-256 hash in the custody chain.
 
-1. **Detects** whether video/image evidence is AI-generated or manipulated (deepfake detection), with a secondary tamper-check for documents/static images (Error Level Analysis).
-2. **Explains** its verdict visually (Grad-CAM heatmaps) rather than returning a black-box score.
-3. **Logs** every step of its own analysis into a tamper-evident, hash-chained record.
-4. **Drafts** the Section 63(4) certificate automatically, with an added "AI-Generation Risk Annexure" that the current certificate format doesn't include.
+The score is an experimental indicator, not proof of AI generation or legal
+authenticity. The integrated API does not currently analyze images or
+documents, produce Grad-CAM explanations, or run Error Level Analysis. The
+image classifier and dataset-preparation scripts in `detection-model/` are
+separate research tools.
 
-Full project synopsis (introduction, literature survey, methodology, objectives, references) is in [`/docs`](./docs).
+The project synopsis, methodology, and references are in [`docs/`](./docs).
 
 ## Team
 
@@ -27,33 +34,93 @@ Full project synopsis (introduction, literature survey, methodology, objectives,
 
 ```
 section63-plus/
-├── detection-model/      # Video/image deepfake detection (Prajwal)
-│   ├── data_prep/          # Frame extraction + face cropping scripts
-│   ├── training/            # Model fine-tuning scripts
-│   └── inference/           # Run trained model on new evidence
-├── document-forensics/   # ELA + metadata tamper detection (Monish)
-├── forensics-log/        # Hash-chained chain-of-custody module (Sanskrut)
-├── certificate-gen/      # Section 63(4) certificate auto-drafting (Sanskrut)
-├── backend/               # FastAPI server tying everything together (Bhushan)
-├── frontend/              # Upload + results dashboard (Bhushan)
-├── docs/                  # Synopsis, diagrams, reports
+├── detection-model/      # Video detector, image-model experiments, and training
+│   ├── data_prep/        # FaceForensics++ frame and face-crop preparation
+│   ├── training/         # Model training scripts
+│   ├── inference/        # Standalone inference scripts
+│   └── video-detector/   # CLIP feature extraction and detector head
+├── forensics-log/        # Hash-chained chain-of-custody module
+├── certificate-gen/      # Section 63(4) certificate draft generator
+├── backend/              # FastAPI service, SQLite storage, and tests
+├── frontend/frontend/    # React + Vite upload and results dashboard
+├── docs/                 # Synopsis, diagrams, and reports
 └── README.md
 ```
 
 ## Tech stack
 
-- **AI/ML:** PyTorch, OpenCV, facenet-pytorch (MTCNN), pytorch-grad-cam
+- **AI/ML:** PyTorch, OpenCV, and a CLIP vision backbone
 - **Datasets:** FaceForensics++ (C23), Celeb-DF v2
 - **Backend:** FastAPI
 - **Database/logging:** SQLite + hashlib (SHA-256)
 - **Certificate generation:** ReportLab (`certificate-gen`)
-- **Frontend:** React (or plain HTML/CSS/JS)
+- **Frontend:** React, Vite, and Recharts
 
 ## Setup
 
-Dependencies are module-specific. The detection data-preparation pipeline has a
-`requirements.txt`; the certificate generator uses ReportLab, and the custody
-log uses only the Python standard library.
+Dependencies are module-specific. Install only the dependencies for the
+component you are running. Generated databases, uploads, datasets, feature
+files, extra model checkpoints, virtual environments, and `node_modules` are
+intentionally excluded by [`.gitignore`](./.gitignore). The canonical
+`detection-model/video-detector/head.pt` checkpoint is the exception.
+
+### Backend and dashboard
+
+The backend requires Python and the frontend requires Node.js 20.19+ or
+22.12+. Start the backend in one terminal:
+
+```powershell
+python -m venv backend\.venv
+backend\.venv\Scripts\python -m pip install -r backend\requirements.txt
+backend\.venv\Scripts\python backend\run.py
+```
+
+Start the dashboard in another terminal:
+
+```powershell
+cd frontend\frontend
+npm install
+npm run dev
+```
+
+The API is available at `http://localhost:8000`, its OpenAPI documentation is
+at `http://localhost:8000/docs`, and the dashboard is normally at
+`http://localhost:5173`.
+
+### Web deployment
+
+The frontend is a static Vite application and can be deployed to Vercel:
+
+- Root directory: `frontend/frontend`
+- Build command: `npm run build`
+- Output directory: `dist`
+- Build environment variable: `VITE_API_URL` set to the public backend URL
+
+Deploy the backend separately as a long-running Python web service. For
+example, on Render, use the repository root so the detector checkpoint remains
+available:
+
+```sh
+pip install -r backend/requirements.txt
+cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+Attach persistent storage and set `SECTION63_DATA_DIR` to its mount path.
+Set `SECTION63_CORS_ORIGINS` to the exact public frontend origin. The service
+uses local SQLite and an in-process analysis worker, so keep it to one instance
+unless storage and job processing are redesigned for shared, durable services.
+See the deployment details in
+[`backend/README.md`](./backend/README.md) and
+[`frontend/frontend/README.md`](./frontend/frontend/README.md).
+
+The backend expects the video detector checkpoint at
+`detection-model\video-detector\head.pt`. This is the canonical detector
+checkpoint and is included in the repository. Other model checkpoints remain
+ignored; set `SECTION63_CHECKPOINT` to use a different local checkpoint.
+
+Useful backend settings are `SECTION63_DATA_DIR`,
+`SECTION63_CHECKPOINT`, `SECTION63_MAX_UPLOAD_BYTES`, and
+`SECTION63_CORS_ORIGINS`. See [`backend/README.md`](./backend/README.md).
 
 ### Certificate generator
 
@@ -86,7 +153,7 @@ directory. Run the demonstration only with a fresh, disposable database; a
 repeat run against the same database reports a failed chain before the
 tampering step. Do not run it against a real custody log.
 
-To get started with the detection model pipeline:
+### Detection model data preparation
 
 ```bash
 cd detection-model/data_prep
@@ -96,14 +163,19 @@ python -m venv venv
 python -m pip install -r requirements.txt
 ```
 
-See `detection-model/data_prep/README.md` for dataset preparation instructions.
+See [`detection-model/data_prep/README.md`](./detection-model/data_prep/README.md)
+for dataset preparation instructions. Do not commit raw videos, processed
+datasets, extracted features, or model checkpoints.
 
 ## Status
 
-Project in progress — final-year BCA project, 5-month timeline. The certificate
-generator and custody logger are standalone prototypes; integration with the
-detection pipeline, backend, and dashboard is still in progress.
+Project in progress — final-year BCA project. Detector thresholds and model
+performance need further evaluation. Review all outputs before relying on
+them; do not use a public demo to process sensitive evidence.
 
 ## Legal grounding
 
-This project is built around a documented gap in India's electronic evidence law: Section 63 of the BSA, 2023 authenticates that evidence hasn't been altered *since capture*, but does not test whether content was AI-generated *at* capture. See `/docs` for full literature survey and references.
+The project explores AI-generation risk as an additional investigative signal
+alongside electronic-evidence review. It does not interpret or replace the
+requirements of the BSA, 2023. See [`docs/`](./docs) for the synopsis,
+methodology, and references.

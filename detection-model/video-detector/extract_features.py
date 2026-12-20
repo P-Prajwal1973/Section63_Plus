@@ -33,7 +33,7 @@ def main():
     ap = argparse.ArgumentParser(description="Extract CLIP frame embeddings from videos")
     ap.add_argument("--root", required=True, help="Folder containing real/ and fake/")
     ap.add_argument("--out", required=True, help="Where to save the .npy features")
-    ap.add_argument("--frames", type=int, default=8, help="Frames sampled per video")
+    ap.add_argument("--frames", type=int, default=6, help="Max frames per video (fixed 0.4 s spacing)")
     ap.add_argument("--max_per_class", type=int, default=200, help="Max videos per class")
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
